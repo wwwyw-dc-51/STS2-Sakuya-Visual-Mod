@@ -233,42 +233,12 @@ internal static class NFakeMerchant_Ready_Patch
 {
     private static void Postfix(MegaCrit.Sts2.Core.Nodes.Events.Custom.NFakeMerchant __instance)
     {
-        GD.Print("\n====== 侦测到进入商店！启动精准鸠占鹊巢协议！ ======");
-        SakuyaGlobals.IsInShop = true;
+        GD.Print("\n====== 🎭 侦测到进入假商人房间！完美女仆开始思考！ ======");
+        SakuyaGlobals.IsInShop = true; 
 
-        var players = Traverse.Create(__instance).Field("_players").GetValue<System.Collections.IList>();
-        var playerVisuals = Traverse.Create(__instance).Field("_playerVisuals").GetValue<System.Collections.IList>();
-        if (players == null || playerVisuals == null || players.Count != playerVisuals.Count)
-        {
-            GD.PrintErr("💥 商店雷达中断：_players 或 _playerVisuals 数据异常或不匹配！");
-            return;
-        }
-
-        bool hasSakuya = false;
-        for (int i = 0; i < players.Count; i++)
-        {
-            var player = players[i];
-            var character = Traverse.Create(player).Property("Character").GetValue() ?? Traverse.Create(player).Field("Character").GetValue();
-            var entryName = SakuyaGlobals.GetCharacterEntry(character);
-            if (string.Equals(entryName, SakuyaGlobals.TargetCharacterId, StringComparison.OrdinalIgnoreCase))
-            {
-                hasSakuya = true;
-                GD.Print("🎯 商店 DNA 匹配成功！发现完美女仆！");
-                break;
-            }
-        }
-
-        if (!hasSakuya)
-        {
-            GD.Print("拦截：队伍里没有咲夜，保留原版队伍！");
-            return;
-        }
-
+        // 1. 极其精准地定位到容器
         var characterContainer = __instance.GetNodeOrNull<Control>("%CharacterContainer");
-        if (characterContainer == null)
-        {
-            return;
-        }
+        if (characterContainer == null) return;
 
         // 🚨 终极安全锁：极其严格的战备状态嗅探
         var theEvent = Traverse.Create(__instance).Field("_event").GetValue();
@@ -284,51 +254,43 @@ internal static class NFakeMerchant_Ready_Patch
             }
         }
 
-        var scene = SakuyaGlobals.SakuyaScene ?? ResourceLoader.Load<PackedScene>(SakuyaGlobals.SakuyaScenePath);
-        SakuyaGlobals.SakuyaScene = scene;
-        if (scene == null)
+        // 2. 极其暴力地直接抓取原模型
+        var originalVisual = characterContainer.GetNodeOrNull<Node2D>("TheSilent") ?? characterContainer.GetNodeOrNull<Node2D>("Silent");
+        if (originalVisual == null)
         {
+            GD.Print("队伍里不是静默猎手，保留原版队伍！");
             return;
         }
 
-        for (int i = 0; i < players.Count; i++)
+        // 3. 极其无情地隐藏原版肉体
+        originalVisual.Hide();
+
+        // 4. 极其熟练地召唤咱们的完美女仆
+        var sakuyaShopMecha = characterContainer.GetNodeOrNull<Node2D>("SakuyaShopMecha_Fake");
+        if (sakuyaShopMecha == null)
         {
-            var player = players[i];
-            var character = Traverse.Create(player).Property("Character").GetValue() ?? Traverse.Create(player).Field("Character").GetValue();
-            var entryName = SakuyaGlobals.GetCharacterEntry(character);
-            
-            // 查身份证！不是咲夜就极其冷酷地跳过
-            if (!string.Equals(entryName, SakuyaGlobals.TargetCharacterId, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
+            var scene = SakuyaGlobals.SakuyaScene ?? ResourceLoader.Load<PackedScene>(SakuyaGlobals.SakuyaScenePath);
+            SakuyaGlobals.SakuyaScene = scene;
+            if (scene == null) return;
 
-            GD.Print($"🎯 精准锁定！玩家 {i} 是完美女仆咲夜！");
-            
-            // 极其关键：直接从 _playerVisuals 里拿对应的 UI 肉体，绝对不会错位！
-            var targetChild = playerVisuals[i] as Godot.Node2D;
-            if (targetChild == null) continue;
-
-            // 抹杀原版肉体
-            targetChild.Hide();
-            
-            // 注入咲夜商店机甲
-            var sakuyaShopMecha = scene.Instantiate<Node2D>();
-            sakuyaShopMecha.Name = $"SakuyaShopMecha_{i}";
+            sakuyaShopMecha = scene.Instantiate<Node2D>();
+            sakuyaShopMecha.Name = "SakuyaShopMecha_Fake";
             characterContainer.AddChild(sakuyaShopMecha);
-
-            // 极其精准地继承原位置
-            sakuyaShopMecha.Position = targetChild.Position + new Vector2(0, -200f);
-            sakuyaShopMecha.Scale = new Vector2(0.7f, 0.7f);
-
-            var combatSprite = SakuyaGlobals.FindFirstNode<AnimatedSprite2D>(sakuyaShopMecha);
-            var shopSprite = SakuyaGlobals.FindFirstNode<Sprite2D>(sakuyaShopMecha, s => s.Name == "ShopSprite");
-            var animPlayer = SakuyaGlobals.FindFirstNode<AnimationPlayer>(sakuyaShopMecha);
-
-            if (combatSprite != null) combatSprite.Visible = false;
-            if (shopSprite != null) shopSprite.Visible = true;
-            if (animPlayer != null) animPlayer.Play("Shop_Idle");
         }
+
+        // 5. 对齐位置，放大，并播放极其优雅的思考动画
+        sakuyaShopMecha.Position = originalVisual.Position + new Vector2(0, -200f);
+        sakuyaShopMecha.Scale = new Vector2(0.7f, 0.7f);
+
+        var combatSprite = SakuyaGlobals.FindFirstNode<AnimatedSprite2D>(sakuyaShopMecha);
+        var shopSprite = SakuyaGlobals.FindFirstNode<Sprite2D>(sakuyaShopMecha, s => s.Name == "ShopSprite");
+        var animPlayer = SakuyaGlobals.FindFirstNode<AnimationPlayer>(sakuyaShopMecha);
+
+        if (combatSprite != null) combatSprite.Visible = false;
+        if (shopSprite != null) shopSprite.Visible = true;
+        if (animPlayer != null) animPlayer.Play("Shop_Idle");
+        
+        GD.Print("✅ 极其完美！假商人房间替换成功！");
     }
 }
 
@@ -341,3 +303,34 @@ internal static class NFakeMerchant_HideScreen_Patch
         SakuyaGlobals.IsInShop = false;
     }
 }
+
+[HarmonyPatch(typeof(MegaCrit.Sts2.Core.Nodes.Events.Custom.NFakeMerchant), "_ExitTree")]
+internal static class NFakeMerchant_ExitTree_Patch
+{
+    private static void Prefix(MegaCrit.Sts2.Core.Nodes.Events.Custom.NFakeMerchant __instance)
+    {
+        var playerVisuals = Traverse.Create(__instance).Field("_playerVisuals").GetValue<System.Collections.IList>();
+        if (playerVisuals != null)
+        {
+            foreach (var child in playerVisuals)
+            {
+                if (child is CanvasItem canvasItem) canvasItem.Show();
+            }
+        }
+
+        var characterContainer = __instance.GetNodeOrNull<Control>("%CharacterContainer");
+        if (characterContainer == null) return;
+
+        // 这里原版可能也被隐藏了，所以保险起见再显示一下原版模型
+        var originalVisual = characterContainer.GetNodeOrNull<Node2D>("TheSilent") ?? characterContainer.GetNodeOrNull<Node2D>("Silent");
+        if (originalVisual != null) originalVisual.Show();
+
+        foreach (Node child in characterContainer.GetChildren())
+        {
+            if (child.Name.ToString().StartsWith("SakuyaShopMecha_Fake", StringComparison.Ordinal))
+            {
+                child.QueueFree();
+            }
+        }
+    }
+}

@@ -118,3 +118,174 @@ internal static class NCharacterSelectButton_Init_Patch
         GD.Print("✅ 咲夜头像极其完美地贴上去了！");
     }
 }
+
+// ==========================================
+// 🌐 多人读档界面 (主机端)：替换背景大立绘
+// ==========================================
+[HarmonyPatch(typeof(MegaCrit.Sts2.Core.Nodes.Screens.CharacterSelect.NMultiplayerLoadGameScreen), "InitializeAsHost")]
+internal static class NMultiplayerLoadGameScreen_InitializeAsHost_Patch
+{
+    private static void Postfix(Godot.Node __instance, object run)
+    {
+        GD.Print("\n====== 🌐 多人读档雷达 (Host)：侦测到界面加载！ ======");
+
+        var bgContainer = __instance.GetNodeOrNull<Godot.Control>("%BgContainer") 
+                       ?? __instance.GetNodeOrNull<Godot.Control>("BgContainer")
+                       ?? __instance.GetNodeOrNull<Godot.Control>("%Bg");
+        
+        var targetContainer = bgContainer ?? (__instance as Godot.Control);
+
+        string charId = "";
+        try {
+            var playersList = Traverse.Create(run).Property("Players").GetValue<System.Collections.IList>() 
+                           ?? Traverse.Create(run).Field("Players").GetValue<System.Collections.IList>();
+            
+            if (playersList != null && playersList.Count > 0)
+            {
+                var hostPlayer = playersList[0]; 
+                var modelIdObj = Traverse.Create(hostPlayer).Property("CharacterId").GetValue() 
+                              ?? Traverse.Create(hostPlayer).Field("CharacterId").GetValue();
+                
+                if (modelIdObj != null) charId = modelIdObj.ToString() ?? ""; 
+            }
+        } catch (Exception ex) { 
+            GD.PrintErr($"[Error] Host提取角色ID异常: {ex.Message}");
+        }
+        GD.Print($"Host 最终提取的 ID: '{charId}'");
+
+        if (string.IsNullOrEmpty(charId) || (!charId.Contains("TheSilent", StringComparison.OrdinalIgnoreCase) && !charId.Contains(SakuyaGlobals.TargetCharacterId, StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+
+        if (targetContainer != null)
+        {
+            if (bgContainer != null)
+            {
+                foreach (Godot.Node child in bgContainer.GetChildren())
+                {
+                    if (child is Godot.CanvasItem canvasItem) canvasItem.Hide();
+                }
+            }
+            else
+            {
+                // 精准打击：根据日志获取的具体节点名进行隐藏，避免误伤
+                var staticBg = targetContainer.GetNodeOrNull<Godot.CanvasItem>("StaticBg");
+                if (staticBg != null) staticBg.Hide();
+
+                var animatedBg = targetContainer.GetNodeOrNull<Godot.CanvasItem>("AnimatedBg");
+                if (animatedBg != null) animatedBg.Hide();
+            }
+
+            var existingScreen = targetContainer.GetNodeOrNull<Godot.Control>("SakuyaSelectScreen");
+            if (existingScreen != null)
+            {
+                existingScreen.Show();
+            }
+            else
+            {
+                var sakuyaScreenScene = ResourceLoader.Load<PackedScene>("res://mods/Hcxmmx_Touhou_Sakuya_Skin/Scenes/SakuyaSelectScreen.tscn");
+                if (sakuyaScreenScene != null)
+                {
+                    var sakuyaScreen = sakuyaScreenScene.Instantiate<Control>();
+                    sakuyaScreen.Name = "SakuyaSelectScreen";
+                    sakuyaScreen.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+                    targetContainer.AddChild(sakuyaScreen);
+                    
+                    if (bgContainer == null) 
+                    {
+                        // 放到图层最底，避免挡住前面的UI
+                        targetContainer.MoveChild(sakuyaScreen, 0);
+                    }
+                    GD.Print($"✅ 成功在 {targetContainer.Name} 上铺设了完美女仆的背景场景！");
+                }
+            }
+        }
+    }
+}
+
+// ==========================================
+// 🌐 多人读档界面 (客机端)：替换背景大立绘
+// ==========================================
+[HarmonyPatch(typeof(MegaCrit.Sts2.Core.Nodes.Screens.CharacterSelect.NMultiplayerLoadGameScreen), "InitializeAsClient")]
+internal static class NMultiplayerLoadGameScreen_InitializeAsClient_Patch
+{
+    private static void Postfix(Godot.Node __instance, object message)
+    {
+        GD.Print("\n====== 🌐 多人读档雷达 (Client)：侦测到界面加载！ ======");
+
+        var bgContainer = __instance.GetNodeOrNull<Godot.Control>("%BgContainer") 
+                       ?? __instance.GetNodeOrNull<Godot.Control>("BgContainer")
+                       ?? __instance.GetNodeOrNull<Godot.Control>("%Bg");
+        var targetContainer = bgContainer ?? (__instance as Godot.Control);
+
+        string charId = "";
+        try {
+            var runObj = Traverse.Create(message).Property("Run").GetValue() ?? Traverse.Create(message).Field("Run").GetValue();
+            if (runObj != null)
+            {
+                var playersList = Traverse.Create(runObj).Property("Players").GetValue<System.Collections.IList>() 
+                               ?? Traverse.Create(runObj).Field("Players").GetValue<System.Collections.IList>();
+                
+                if (playersList != null && playersList.Count > 0)
+                {
+                    var targetPlayer = playersList[0];
+                    var modelIdObj = Traverse.Create(targetPlayer).Property("CharacterId").GetValue() 
+                                  ?? Traverse.Create(targetPlayer).Field("CharacterId").GetValue();
+                    
+                    if (modelIdObj != null) charId = modelIdObj.ToString() ?? "";
+                }
+            }
+        } catch (Exception ex) { 
+            GD.PrintErr($"[Error] Client提取角色ID异常: {ex.Message}");
+        }
+        GD.Print($"Client 最终提取的 ID: '{charId}'");
+
+        if (string.IsNullOrEmpty(charId) || (!charId.Contains("TheSilent", StringComparison.OrdinalIgnoreCase) && !charId.Contains(SakuyaGlobals.TargetCharacterId, StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+
+        if (targetContainer != null)
+        {
+            if (bgContainer != null)
+            {
+                foreach (Godot.Node child in bgContainer.GetChildren())
+                {
+                    if (child is Godot.CanvasItem canvasItem) canvasItem.Hide();
+                }
+            }
+            else
+            {
+                var staticBg = targetContainer.GetNodeOrNull<Godot.CanvasItem>("StaticBg");
+                if (staticBg != null) staticBg.Hide();
+
+                var animatedBg = targetContainer.GetNodeOrNull<Godot.CanvasItem>("AnimatedBg");
+                if (animatedBg != null) animatedBg.Hide();
+            }
+
+            var existingScreen = targetContainer.GetNodeOrNull<Godot.Control>("SakuyaSelectScreen");
+            if (existingScreen != null)
+            {
+                existingScreen.Show();
+            }
+            else
+            {
+                var sakuyaScreenScene = ResourceLoader.Load<PackedScene>("res://mods/Hcxmmx_Touhou_Sakuya_Skin/Scenes/SakuyaSelectScreen.tscn");
+                if (sakuyaScreenScene != null)
+                {
+                    var sakuyaScreen = sakuyaScreenScene.Instantiate<Control>();
+                    sakuyaScreen.Name = "SakuyaSelectScreen";
+                    sakuyaScreen.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+                    targetContainer.AddChild(sakuyaScreen);
+                    
+                    if (bgContainer == null) 
+                    {
+                        targetContainer.MoveChild(sakuyaScreen, 0);
+                    }
+                    GD.Print($"✅ 成功在 {targetContainer.Name} 上铺设了完美女仆的背景场景！");
+                }
+            }
+        }
+    }
+}
