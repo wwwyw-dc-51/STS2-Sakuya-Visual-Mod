@@ -360,7 +360,8 @@ internal static class NCreature_AnimDie_Patch
     }
 }
 
-[HarmonyPatch(typeof(MegaCrit.Sts2.Core.Combat.CombatManager), "EndCombatInternal")]
+// 游戏 v0.110.1 后 EndCombatInternal 出现重载,按名字匹配会歧义;显式指定无参签名锁定原方法
+[HarmonyPatch(typeof(MegaCrit.Sts2.Core.Combat.CombatManager), "EndCombatInternal", new Type[0])]
 internal static class CombatManager_EndCombatInternal_Patch
 {
     private static void Prefix(object __instance) 
